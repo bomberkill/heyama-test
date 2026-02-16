@@ -1,0 +1,16 @@
+{
+  "name": "@heyama/shared",
+  "version": "1.0.0",
+  "description": "Shared TypeScript types for Heyama exam project",
+  "main": "src/types.ts",
+  "types": "src/types.ts",
+  "scripts": {
+    "type-check": "tsc --noEmit"
+  },
+  "keywords": ["types", "typescript"],
+  "author": "",
+  "license": "MIT",
+  "devDependencies": {
+    "typescript": "^5.3.3"
+  }
+}
