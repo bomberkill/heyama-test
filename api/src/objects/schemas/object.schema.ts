@@ -12,10 +12,19 @@ export class ObjectEntity {
     description: string;
 
     @Prop({ required: true })
-    imageUrl: string;
+    mediaUrl: string;
+
+    @Prop({ required: true, enum: ['image', 'video', 'audio', 'document'] })
+    mediaType: string;
+
+    @Prop({ required: true })
+    mimeType: string;
 
     @Prop()
     createdAt: Date;
+
+    @Prop()
+    updatedAt: Date;
 }
 
 export const ObjectSchema = SchemaFactory.createForClass(ObjectEntity);

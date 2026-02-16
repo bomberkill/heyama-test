@@ -3,6 +3,7 @@ import { InjectModel } from '@nestjs/mongoose';
 import { Model } from 'mongoose';
 import { ObjectEntity, ObjectDocument } from './schemas/object.schema';
 import { CreateObjectDto } from './dto/create-object.dto';
+import { UpdateObjectDto } from './dto/update-object.dto';
 import { v2 as cloudinary } from 'cloudinary';
 
 @Injectable()
@@ -20,16 +21,43 @@ export class ObjectsService {
     }
 
     /**
-     * Upload image to Cloudinary
+     * Detect media type from MIME type
      */
-    async uploadImage(file: Express.Multer.File): Promise<string> {
+    private getMediaType(mimeType: string): string {
+        if (mimeType.startsWith('image/')) return 'image';
+        if (mimeType.startsWith('video/')) return 'video';
+        if (mimeType.startsWith('audio/')) return 'audio';
+        if (mimeType.includes('pdf') || mimeType.includes('document') || mimeType.includes('msword')) {
+            return 'document';
+        }
+        return 'document'; // Default fallback
+    }
+
+    /**
+     * Upload media to Cloudinary
+     */
+    async uploadMedia(file: Express.Multer.File): Promise<{ url: string; mimeType: string; mediaType: string }> {
         return new Promise((resolve, reject) => {
+            const mediaType = this.getMediaType(file.mimetype);
+
+            // Set resource_type based on media type
+            let resourceType: 'image' | 'video' | 'raw' = 'image';
+            if (mediaType === 'video') resourceType = 'video';
+            if (mediaType === 'audio' || mediaType === 'document') resourceType = 'raw';
+
             const uploadStream = cloudinary.uploader.upload_stream(
-                { folder: 'heyama-objects' },
+                {
+                    folder: 'heyama-objects',
+                    resource_type: resourceType,
+                },
                 (error, result) => {
                     if (error) return reject(error);
                     if (!result) return reject(new Error('Upload failed: no result from Cloudinary'));
-                    resolve(result.secure_url);
+                    resolve({
+                        url: result.secure_url,
+                        mimeType: file.mimetype,
+                        mediaType,
+                    });
                 },
             );
 
@@ -38,18 +66,23 @@ export class ObjectsService {
     }
 
     /**
-     * Delete image from Cloudinary
+     * Delete media from Cloudinary
      */
-    async deleteImage(imageUrl: string): Promise<void> {
+    async deleteMedia(mediaUrl: string, mediaType: string): Promise<void> {
         try {
             // Extract public_id from Cloudinary URL
-            const parts = imageUrl.split('/');
+            const parts = mediaUrl.split('/');
             const filename = parts[parts.length - 1];
             const publicId = `heyama-objects/${filename.split('.')[0]}`;
 
-            await cloudinary.uploader.destroy(publicId);
+            // Set resource_type based on media type
+            let resourceType: 'image' | 'video' | 'raw' = 'image';
+            if (mediaType === 'video') resourceType = 'video';
+            if (mediaType === 'audio' || mediaType === 'document') resourceType = 'raw';
+
+            await cloudinary.uploader.destroy(publicId, { resource_type: resourceType });
         } catch (error) {
-            console.error('Error deleting image from Cloudinary:', error);
+            console.error('Error deleting media from Cloudinary:', error);
         }
     }
 
@@ -60,21 +93,40 @@ export class ObjectsService {
         createObjectDto: CreateObjectDto,
         file: Express.Multer.File,
     ): Promise<ObjectDocument> {
-        const imageUrl = await this.uploadImage(file);
+        const { url, mimeType, mediaType } = await this.uploadMedia(file);
 
         const createdObject = new this.objectModel({
             ...createObjectDto,
-            imageUrl,
+            mediaUrl: url,
+            mediaType,
+            mimeType,
         });
 
         return createdObject.save();
     }
 
     /**
-     * Get all objects
+     * Get all objects with optional search and pagination
      */
-    async findAll(): Promise<ObjectDocument[]> {
-        return this.objectModel.find().sort({ createdAt: -1 }).exec();
+    async findAll(search?: string, page = 1, limit = 12): Promise<{ objects: ObjectDocument[]; total: number }> {
+        const query: any = {};
+
+        // Add search filter if provided
+        if (search) {
+            query.$or = [
+                { title: { $regex: search, $options: 'i' } },
+                { description: { $regex: search, $options: 'i' } },
+            ];
+        }
+
+        const skip = (page - 1) * limit;
+
+        const [objects, total] = await Promise.all([
+            this.objectModel.find(query).sort({ createdAt: -1 }).skip(skip).limit(limit).exec(),
+            this.objectModel.countDocuments(query).exec(),
+        ]);
+
+        return { objects, total };
     }
 
     /**
@@ -91,13 +143,42 @@ export class ObjectsService {
     }
 
     /**
+     * Update object by ID
+     */
+    async update(
+        id: string,
+        updateObjectDto: UpdateObjectDto,
+        file?: Express.Multer.File,
+    ): Promise<ObjectDocument> {
+        const object = await this.findOne(id);
+
+        // Update text fields
+        if (updateObjectDto.title) object.title = updateObjectDto.title;
+        if (updateObjectDto.description) object.description = updateObjectDto.description;
+
+        // Update media if new file provided
+        if (file) {
+            // Delete old media from Cloudinary
+            await this.deleteMedia(object.mediaUrl, object.mediaType);
+
+            // Upload new media
+            const { url, mimeType, mediaType } = await this.uploadMedia(file);
+            object.mediaUrl = url;
+            object.mediaType = mediaType;
+            object.mimeType = mimeType;
+        }
+
+        return object.save();
+    }
+
+    /**
      * Delete object by ID
      */
     async remove(id: string): Promise<ObjectDocument> {
         const object = await this.findOne(id);
 
-        // Delete image from Cloudinary
-        await this.deleteImage(object.imageUrl);
+        // Delete media from Cloudinary
+        await this.deleteMedia(object.mediaUrl, object.mediaType);
 
         // Delete from MongoDB
         await this.objectModel.findByIdAndDelete(id).exec();

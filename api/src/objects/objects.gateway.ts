@@ -36,6 +36,14 @@ export class ObjectsGateway
     }
 
     /**
+     * Emit object:updated event to all connected clients
+     */
+    emitObjectUpdated(object: any) {
+        this.server.emit('object:updated', { object });
+        this.logger.log(`Emitted object:updated for object ${object._id}`);
+    }
+
+    /**
      * Emit object:deleted event to all connected clients
      */
     emitObjectDeleted(objectId: string) {
