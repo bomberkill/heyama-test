@@ -126,18 +126,55 @@ export class ObjectsService {
             this.objectModel.countDocuments(query).exec(),
         ]);
 
-        return { objects, total };
+        // Backward compatibility: migrate old objects with imageUrl to new schema
+        const migratedObjects = objects.map((obj: any) => {
+            const objData = obj.toObject ? obj.toObject() : obj;
+
+            // If object has imageUrl but not mediaUrl, migrate it
+            if (objData.imageUrl && !objData.mediaUrl) {
+                objData.mediaUrl = objData.imageUrl;
+                objData.mediaType = objData.mediaType || 'image';
+                objData.mimeType = objData.mimeType || 'image/jpeg';
+            }
+
+            // Ensure mediaType exists (default to image for old objects)
+            if (!objData.mediaType) {
+                objData.mediaType = 'image';
+                objData.mimeType = 'image/jpeg';
+            }
+
+            return objData;
+        });
+
+        return { objects: migratedObjects as any, total };
     }
 
     /**
      * Get single object by ID
      */
     async findOne(id: string): Promise<ObjectDocument> {
-        const object = await this.objectModel.findById(id).exec();
+        const object: any = await this.objectModel.findById(id).exec();
 
         if (!object) {
             throw new NotFoundException(`Object with ID ${id} not found`);
         }
+
+        // Backward compatibility: migrate old object with imageUrl
+        const objData = object.toObject ? object.toObject() : object;
+
+        if (objData.imageUrl && !objData.mediaUrl) {
+            objData.mediaUrl = objData.imageUrl;
+            objData.mediaType = objData.mediaType || 'image';
+            objData.mimeType = objData.mimeType || 'image/jpeg';
+        }
+
+        if (!objData.mediaType) {
+            objData.mediaType = 'image';
+            objData.mimeType = 'image/jpeg';
+        }
+
+        // Update the object in memory (not persisted to DB)
+        Object.assign(object, objData);
 
         return object;
     }
