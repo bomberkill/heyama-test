@@ -13,12 +13,20 @@ This is a **monorepo** containing three applications:
 
 ## 🚀 Features
 
-- ✅ Create objects with title, description, and image
-- ✅ List all objects
-- ✅ View single object details
-- ✅ Delete objects (with Cloudinary cleanup)
-- ✅ **Real-time synchronization** via Socket.IO
-- ✅ Image storage with Cloudinary (S3-compatible)
+### Core CRUD Operations
+- ✅ **Create** objects with multi-media upload (image, video, audio, document)
+- ✅ **Read** objects with search and pagination
+- ✅ **Update** objects with optional media replacement
+- ✅ **Delete** objects (with Cloudinary cleanup)
+
+### Enhanced Features
+- ✅ **Multi-Media Support**: Images, Videos, Audio files, Documents (PDF, DOC)
+- ✅ **Search**: Client-side filtering by title/description with debouncing
+- ✅ **Pagination**: 12 items per page (web), 20 items per page (mobile)
+- ✅ **Real-time Synchronization**: Socket.IO events for create/update/delete
+- ✅ **Media Type Badges**: Color-coded badges (🔵 Blue for images, 🟣 Violet for videos, 🟢 Green for audio, 🟠 Orange for documents)
+- ✅ **Responsive Design**: Modern UI on both web and mobile platforms
+
 
 ## 📋 Prerequisites
 
@@ -97,23 +105,29 @@ npx expo start
 
 | Method | Endpoint | Description |
 |--------|----------|-------------|
-| POST | `/objects` | Create new object (multipart/form-data) |
-| GET | `/objects` | Get all objects |
+| POST | `/objects` | Create new object (multipart/form-data with 'media' field) |
+| GET | `/objects?search=&page=&limit=` | Get all objects with optional search and pagination |
 | GET | `/objects/:id` | Get single object |
-| DELETE | `/objects/:id` | Delete object |
+| PATCH | `/objects/:id` | Update object (optional media replacement) |
+| DELETE | `/objects/:id` | Delete object and cleanup Cloudinary media |
 
 ### Socket.IO Events
 
 - `object:created` - Emitted when new object is created
+- `object:updated` - Emitted when object is updated
 - `object:deleted` - Emitted when object is deleted
+
 
 ## 🧪 Testing Real-time Sync
 
 1. Open web app in browser
 2. Open mobile app in Expo Go
-3. Create an object from web → should appear instantly on mobile
-4. Create an object from mobile → should appear instantly on web
-5. Delete an object → should disappear from all clients
+3. **Create Test**: Create an object from web → should appear instantly on mobile
+4. **Update Test**: Edit an object from mobile → changes should appear instantly on web
+5. **Delete Test**: Delete an object → should disappear from all clients
+6. **Multi-Media Test**: Upload different media types (image, video, audio, document) and verify badges
+7. **Search Test**: Search for objects by title or description
+
 
 ## 📦 Tech Stack
 
@@ -134,9 +148,12 @@ npx expo start
 ### Mobile
 - React Native
 - Expo SDK 52+
-- NativeWind (TailwindCSS)
+- React Native StyleSheet (removed NativeWind)
 - Socket.IO Client
-- Expo ImagePicker
+- Expo ImagePicker (images/videos)
+- Expo DocumentPicker (audio/documents)
+- Expo AV (video playback)
+
 
 ## 📝 Project Structure
 
@@ -164,6 +181,7 @@ Heyama-app/
 
 ## 🎯 Exam Requirements Checklist
 
+### Core Requirements
 - [x] Mobile app with React Native + Expo
 - [x] Web app with Next.js and shadcn/ui
 - [x] REST API with NestJS
@@ -173,6 +191,15 @@ Heyama-app/
 - [x] CRUD operations for Objects
 - [x] Image upload functionality
 
+### Enhanced Features (Bonus)
+- [x] **UPDATE operation** (PATCH endpoint)
+- [x] **Multi-media support** (video, audio, documents)
+- [x] **Search functionality** with debouncing
+- [x] **Pagination** on web and mobile
+- [x] **Media type badges** with color coding
+- [x] **Real-time updates** via Socket.IO
+
 ---
 
-**Timeline**: 7 days max | **Status**: In Development
+**Timeline**: 24 hours | **Status**: ✅ Complete | **Time Spent**: ~8 hours
+
